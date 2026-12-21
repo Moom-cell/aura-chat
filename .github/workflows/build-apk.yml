@@ -4,8 +4,7 @@ name: Build Aura Chat APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,24 +14,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Extract Aura Chat project
+      - name: Download repository without Git checkout
         run: |
-          mkdir -p source
-          ZIP_FILE=$(find . -maxdepth 1 -iname 'AuraChat-Android-Project*.zip' | head -n 1)
+          curl -fL --retry 3 \
+            https://codeload.github.com/moom-cell/aura-chat/zip/refs/heads/main \
+            -o repository.zip
+          unzip -q repository.zip -d repository
+
+      - name: Extract Android project ZIP
+        run: |
+          mkdir project
+          ZIP_FILE=$(find repository -type f -iname 'AuraChat-Android-Project*.zip' | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "Aura Chat ZIP not found"
+            echo "Original Android ZIP not found"
             exit 1
           fi
-          unzip -q "$ZIP_FILE" -d source
-          PROJECT_DIR=$(dirname "$(find source -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)")
+          unzip -q "$ZIP_FILE" -d project
+          PROJECT_DIR=$(dirname "$(find project -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)")
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project not found"
+            echo "Gradle project not found"
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -53,6 +53,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Aura-Chat-APK
-          path: source/**/app/build/outputs/apk/debug/*.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
